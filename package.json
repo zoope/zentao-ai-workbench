@@ -1,0 +1,8 @@
+{
+  "name": "zentao-ai-workbench",
+  "version": "1.0.0",
+  "private": true,
+  "description": "禅道 AI 自动化研发工作流演示工作台",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" }
+}
