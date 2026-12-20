@@ -8,20 +8,26 @@ const file = path.join(dir, 'state.json');
 const stages = ['queued','analyzing','developing','testing','review','merged','failed'];
 const labels = {queued:'待执行',analyzing:'分析中',developing:'开发中',testing:'测试中',review:'待合并',merged:'已合并',failed:'执行失败'};
 const now = () => new Date().toISOString();
+const models = [
+ {id:'gpt-6.2-sol',label:'GPT-6.2 Sol',context:1050000,description:'通用开发'},
+ {id:'gpt-6.3-astra',label:'GPT-6.3 Astra',context:1050000,description:'复杂推理与编码'},
+ {id:'gpt-6.1-terra',label:'GPT-6.1 Terra',context:1050000,description:'高效日常任务'},
+ {id:'gpt-6-luna',label:'GPT-6 Luna',context:1050000,description:'高频轻量任务'}
+];
 const examples = [
- ['客户列表支持组合筛选','Future','queued','P1','ERP','支持按地区、客户等级和负责人组合筛选，保留分页条件。'],
- ['修复订单导出空值异常','Bug','queued','P1','小程序','导出订单时，客户名称为空会导致接口报错。'],
- ['审批流文档分页加载','Future','analyzing','P2','审批流','文档列表按需加载，避免首次加载全部文档。'],
- ['修复登录超时重试','Bug','developing','P0','ERP','登录接口超时后重复发送请求，需要限制重试次数。'],
- ['新增库存变动记录','Future','testing','P2','小程序','展示库存变更前后的数量及操作时间。'],
- ['修复查询参数重复提交','Bug','review','P1','ERP','筛选条件变化时触发重复请求，需合并调用。'],
- ['优化文档解析状态展示','Future','review','P2','审批流','展示文档解析进度及失败原因。'],
- ['修复订单金额精度','Bug','merged','P1','小程序','订单汇总金额存在浮点误差。'],
- ['处理接口限流异常','Bug','failed','P2','审批流','外部接口返回 429 时记录重试信息。']
+ ['采购订单支持供应商筛选','Future','queued','P1','ERP','采购订单列表新增供应商筛选，保留当前分页与排序。'],
+ ['修复库存结转数量异常','Bug','queued','P1','ERP','月末结转时，退货数量未计入库存汇总。'],
+ ['小程序订单页支持下拉刷新','Future','analyzing','P2','小程序','订单列表支持下拉刷新，刷新后重置分页。'],
+ ['修复小程序登录超时重试','Bug','developing','P0','小程序','登录接口超时后重复发送请求，需要限制重试次数。'],
+ ['新增审批流转记录','Future','testing','P2','审批流','在审批详情中展示每个节点的处理人、时间和意见。'],
+ ['修复审批节点重复提交','Bug','review','P1','审批流','连续点击同意按钮会重复提交审批请求，需增加提交锁。'],
+ ['优化 ERP 报表查询','Future','review','P2','ERP','报表按需加载并合并重复查询请求。'],
+ ['修复小程序购物车金额精度','Bug','merged','P1','小程序','购物车金额汇总存在浮点误差。'],
+ ['处理审批服务限流异常','Bug','failed','P2','审批流','审批服务返回 429 时记录重试信息并提示稍后处理。']
 ];
 function seed(){
  const t=Date.now();
- return {config:{model:'GPT-5',effort:'medium',context:128000,concurrency:2,autoLogs:true},projects:[
+ return {config:{model:'gpt-6.2-sol',effort:'medium',context:128000,concurrency:2,autoLogs:true},projects:[
  {id:'crm',name:'ERP',repo:'/workspace/erp',branch:'main'},
  {id:'orders',name:'小程序',repo:'/workspace/miniapp',branch:'main'},
  {id:'knowledge',name:'审批流',repo:'/workspace/approval',branch:'main'}],
@@ -29,11 +35,11 @@ function seed(){
  const id=1201+i;
  return {id,title,type,stage,priority,project,description,source:i===3||i===8?'日志':'禅道',createdAt:new Date(t-(i+1)*2400000).toISOString(),updatedAt:now(),branch:'ai/'+type.toLowerCase()+'-'+id,
  steps:stage==='queued'?[]:['分析任务与相关代码','修改业务逻辑与补充回归用例','运行检查并生成合并请求'],
- changes:['testing','review','merged','failed'].includes(stage)?[{file:'src/services/'+(project==='ERP'?'customer':'order')+'.ts',added:18,removed:4,patch:'@@ -21,4 +21,6 @@\n- return query(params);\n+ const normalized = normalizeParams(params);\n+ return query(normalized);'}]:[],
+ changes:['testing','review','merged','failed'].includes(stage)?[{file:'src/services/'+(project==='ERP'?'purchase-order':project==='小程序'?'miniapp-order':'approval-flow')+'.ts',added:18,removed:4,patch:'@@ -21,4 +21,6 @@\n- return query(params);\n+ const normalized = normalizeParams(params);\n+ return query(normalized);'}]:[],
  tests:['review','merged'].includes(stage)?{passed:24,failed:0,duration:12}:stage==='failed'?{passed:21,failed:1,duration:14}:null,
  mr:['review','merged'].includes(stage)?{number:id,mergeable:true,merged:stage==='merged'}:null,
  events:[{at:now(),message:'演示数据已载入 · '+labels[stage]}]};
- }),logs:[{id:crypto.randomUUID(),at:now(),level:'ERROR',project:'ERP',message:'登录接口请求超时，重试次数超限',taskId:1204},{id:crypto.randomUUID(),at:now(),level:'WARN',project:'审批流',message:'外部服务限流，返回 HTTP 429',taskId:1209}]};
+ }),logs:[{id:crypto.randomUUID(),at:now(),level:'ERROR',project:'小程序',message:'小程序登录接口请求超时，重试次数超限',taskId:1204},{id:crypto.randomUUID(),at:now(),level:'WARN',project:'审批流',message:'审批服务请求限流，返回 HTTP 429',taskId:1209}]};
 }
 let state;
 try {state=JSON.parse(fs.readFileSync(file,'utf8'));} catch {state=seed();}
@@ -63,14 +69,14 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 http.createServer(async(req,res)=>{
  try{
  const url=new URL(req.url,'http://localhost');
- if(url.pathname==='/api/state'&&req.method==='GET')return json(res,200,{...state,running,labels});
+ if(url.pathname==='/api/state'&&req.method==='GET')return json(res,200,{...state,running,labels,models});
  if(url.pathname==='/api/action'&&req.method==='POST'){
  const b=await body(req);
  if(b.action==='run'){running=!running;}
  else if(b.action==='reset'){state=seed();running=false;}
  else if(b.action==='config'){
  const c=b.config||{};
- if(!['low','medium','high'].includes(c.effort)||!Number.isInteger(c.context)||c.context<1024||c.context>2000000||!Number.isInteger(c.concurrency)||c.concurrency<1||c.concurrency>8||!String(c.model||'').trim())return json(res,400,{error:'配置参数无效'});
+ if(!models.some(m=>m.id===c.model)||!['low','medium','high','xhigh','max'].includes(c.effort)||!Number.isInteger(c.context)||c.context<1024||c.context>1050000||!Number.isInteger(c.concurrency)||c.concurrency<1||c.concurrency>8||!String(c.model||'').trim())return json(res,400,{error:'配置参数无效'});
  state.config={model:String(c.model).slice(0,80),effort:c.effort,context:c.context,concurrency:c.concurrency,autoLogs:!!c.autoLogs};
  } else if(b.action==='project'){
  const p=b.project||{};if(!p.name||!p.repo||!p.branch)return json(res,400,{error:'请填写完整项目配置'});
