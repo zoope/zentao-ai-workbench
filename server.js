@@ -9,31 +9,31 @@ const stages = ['queued','analyzing','developing','testing','review','merged','f
 const labels = {queued:'待执行',analyzing:'分析中',developing:'开发中',testing:'测试中',review:'待合并',merged:'已合并',failed:'执行失败'};
 const now = () => new Date().toISOString();
 const examples = [
- ['客户列表支持组合筛选','Future','queued','P1','CRM 服务','支持按地区、客户等级和负责人组合筛选，保留分页条件。'],
- ['修复订单导出空值异常','Bug','queued','P1','订单服务','导出订单时，客户名称为空会导致接口报错。'],
- ['知识库文档分页加载','Future','analyzing','P2','知识库','文档列表按需加载，避免首次加载全部文档。'],
- ['修复登录超时重试','Bug','developing','P0','CRM 服务','登录接口超时后重复发送请求，需要限制重试次数。'],
- ['新增库存变动记录','Future','testing','P2','订单服务','展示库存变更前后的数量及操作时间。'],
- ['修复查询参数重复提交','Bug','review','P1','CRM 服务','筛选条件变化时触发重复请求，需合并调用。'],
- ['优化文档解析状态展示','Future','review','P2','知识库','展示文档解析进度及失败原因。'],
- ['修复订单金额精度','Bug','merged','P1','订单服务','订单汇总金额存在浮点误差。'],
- ['处理接口限流异常','Bug','failed','P2','知识库','外部接口返回 429 时记录重试信息。']
+ ['客户列表支持组合筛选','Future','queued','P1','ERP','支持按地区、客户等级和负责人组合筛选，保留分页条件。'],
+ ['修复订单导出空值异常','Bug','queued','P1','小程序','导出订单时，客户名称为空会导致接口报错。'],
+ ['审批流文档分页加载','Future','analyzing','P2','审批流','文档列表按需加载，避免首次加载全部文档。'],
+ ['修复登录超时重试','Bug','developing','P0','ERP','登录接口超时后重复发送请求，需要限制重试次数。'],
+ ['新增库存变动记录','Future','testing','P2','小程序','展示库存变更前后的数量及操作时间。'],
+ ['修复查询参数重复提交','Bug','review','P1','ERP','筛选条件变化时触发重复请求，需合并调用。'],
+ ['优化文档解析状态展示','Future','review','P2','审批流','展示文档解析进度及失败原因。'],
+ ['修复订单金额精度','Bug','merged','P1','小程序','订单汇总金额存在浮点误差。'],
+ ['处理接口限流异常','Bug','failed','P2','审批流','外部接口返回 429 时记录重试信息。']
 ];
 function seed(){
  const t=Date.now();
  return {config:{model:'GPT-5',effort:'medium',context:128000,concurrency:2,autoLogs:true},projects:[
- {id:'crm',name:'CRM 服务',repo:'/workspace/crm-service',branch:'main'},
- {id:'orders',name:'订单服务',repo:'/workspace/order-service',branch:'main'},
- {id:'knowledge',name:'知识库',repo:'/workspace/knowledge-base',branch:'main'}],
+ {id:'crm',name:'ERP',repo:'/workspace/erp',branch:'main'},
+ {id:'orders',name:'小程序',repo:'/workspace/miniapp',branch:'main'},
+ {id:'knowledge',name:'审批流',repo:'/workspace/approval',branch:'main'}],
  tasks:examples.map(([title,type,stage,priority,project,description],i)=>{
  const id=1201+i;
  return {id,title,type,stage,priority,project,description,source:i===3||i===8?'日志':'禅道',createdAt:new Date(t-(i+1)*2400000).toISOString(),updatedAt:now(),branch:'ai/'+type.toLowerCase()+'-'+id,
  steps:stage==='queued'?[]:['分析任务与相关代码','修改业务逻辑与补充回归用例','运行检查并生成合并请求'],
- changes:['testing','review','merged','failed'].includes(stage)?[{file:'src/services/'+(project==='CRM 服务'?'customer':'order')+'.ts',added:18,removed:4,patch:'@@ -21,4 +21,6 @@\n- return query(params);\n+ const normalized = normalizeParams(params);\n+ return query(normalized);'}]:[],
+ changes:['testing','review','merged','failed'].includes(stage)?[{file:'src/services/'+(project==='ERP'?'customer':'order')+'.ts',added:18,removed:4,patch:'@@ -21,4 +21,6 @@\n- return query(params);\n+ const normalized = normalizeParams(params);\n+ return query(normalized);'}]:[],
  tests:['review','merged'].includes(stage)?{passed:24,failed:0,duration:12}:stage==='failed'?{passed:21,failed:1,duration:14}:null,
  mr:['review','merged'].includes(stage)?{number:id,mergeable:true,merged:stage==='merged'}:null,
  events:[{at:now(),message:'演示数据已载入 · '+labels[stage]}]};
- }),logs:[{id:crypto.randomUUID(),at:now(),level:'ERROR',project:'CRM 服务',message:'登录接口请求超时，重试次数超限',taskId:1204},{id:crypto.randomUUID(),at:now(),level:'WARN',project:'知识库',message:'外部服务限流，返回 HTTP 429',taskId:1209}]};
+ }),logs:[{id:crypto.randomUUID(),at:now(),level:'ERROR',project:'ERP',message:'登录接口请求超时，重试次数超限',taskId:1204},{id:crypto.randomUUID(),at:now(),level:'WARN',project:'审批流',message:'外部服务限流，返回 HTTP 429',taskId:1209}]};
 }
 let state;
 try {state=JSON.parse(fs.readFileSync(file,'utf8'));} catch {state=seed();}
